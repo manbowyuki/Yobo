@@ -229,7 +229,7 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
 
 <!-- A4 sheet styles. Shared verbatim with the downloaded file. Paper stays white in every theme. -->
 <style id="pageCss">
-.page{width:794px;min-height:1120px;box-sizing:border-box;padding:48px 46px 44px;background:#fff;color:#000;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;text-align:left;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{-webkit-text-size-adjust:100%;text-size-adjust:100%;width:794px;min-height:1120px;box-sizing:border-box;padding:48px 46px 44px;background:#fff;color:#000;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;text-align:left;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page *{box-sizing:border-box}
 .p-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px}
 .p-band{font-size:28px;font-weight:900;letter-spacing:-.01em}
@@ -1017,7 +1017,7 @@ function buildPage(kind){
 const A4H=1122,NOTES_FS=15.5,NOTES_MIN=8;
 let notesFit={key:'',fs:0};
 function stageNotesSize(page){
-  const key=page(0)+'|'+document.fonts.status;
+  const key=page(0);
   if(notesFit.key===key)return notesFit.fs;
   const host=document.createElement('div');
   host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;visibility:hidden;pointer-events:none';
@@ -1033,6 +1033,15 @@ function stageNotesSize(page){
   notesFit={key,fs};
   return fs;
 }
+/* 実際に表示したページでも確かめ、はみ出していればその場でさらに縮める
+   （Webフォントの読み込み途中やスマホの文字拡大で、事前の計測とずれることがあるため） */
+function fitNotesIn(root){
+  root.querySelectorAll('.page').forEach(pg=>{
+    const t=pg.querySelector('.p-text');if(!t)return;
+    let f=parseFloat(t.style.fontSize)||NOTES_FS;
+    while(pg.offsetHeight>A4H&&f>NOTES_MIN){f=Math.max(NOTES_MIN,f-0.5);t.style.fontSize=f+'px'}
+  });
+}
 function selectedPages(){
   const o=state.out;
   return ['pa','light','stage'].filter(k=>o[k]);
@@ -1041,7 +1050,7 @@ function renderPreview(){
   if($('#p-preview').hidden)return;
   const ks=selectedPages();
   $('#pages').innerHTML=ks.length?ks.map(k=>`<div class="pwrap">${buildPage(k)}</div>`).join(''):'<p class="empty">出力するページを選んでください。</p>';
-  fitPages();warmPdf();
+  fitNotesIn($('#pages'));fitPages();warmPdf();
 }
 function fitPages(){
   $$('#pages .pwrap').forEach(w=>{
@@ -1105,6 +1114,7 @@ async function makePdf(){
     box.innerHTML=selectedPages().map(buildPage).join('');
     document.body.appendChild(box);
     try{await document.fonts.ready}catch(e){}
+    fitNotesIn(box);
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({unit:'pt',format:'a4',orientation:'portrait'});
     const PW=pdf.internal.pageSize.getWidth(),PH=pdf.internal.pageSize.getHeight();
@@ -1233,7 +1243,15 @@ function syncRail(){const r=$('#rail');if(r)r.open=!railMq.matches}
 syncRail();
 try{railMq.addEventListener('change',syncRail)}catch(e){}
 connectDb().then(loadShared);
-try{document.fonts.ready.then(renderPreview)}catch(e){}
+try{
+  document.fonts.ready.then(renderPreview);
+  /* 日本語フォントは文字ごとに後から読み込まれるので、読み込みのたびに測り直す */
+  let fontTimer=0;
+  document.fonts.addEventListener('loadingdone',()=>{
+    clearTimeout(fontTimer);
+    fontTimer=setTimeout(()=>{notesFit.key='';renderPreview()},150);
+  });
+}catch(e){}
 })();
 </script>
 
