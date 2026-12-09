@@ -250,7 +250,7 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
 .p-notes{list-style:none;margin:26px 0 0;padding:0;font-size:17px;font-weight:700;line-height:1.5}
 .p-notes li{padding-left:1em;text-indent:-1em;margin-bottom:6px}
 .p-notes li::before{content:"・"}
-.p-text{white-space:pre-line;font-size:15.5px;font-weight:700;line-height:1.7;margin:30px 0 34px}
+.p-text{white-space:pre-line;font-size:15.5px;font-weight:700;line-height:1.7;margin:1.94em 0 2.19em}
 .p-lineup{text-align:center;font-size:17px;font-weight:700;margin-top:14px}
 .stagebox{--u:1px;position:relative;width:700px;height:430px;border:2px solid var(--sk,#000);background:var(--sbg,#fff);color:var(--sk,#000);margin:0 auto;font-family:inherit;overflow:hidden}
 .stagebox .st-title{position:absolute;left:calc(var(--u)*22);top:calc(var(--u)*14);font-size:calc(var(--u)*20);font-weight:700}
@@ -901,7 +901,7 @@ function itemHTML(it,edit){
   const lb=esc(it.label),sb=it.sub?`<div class="sb">${esc(it.sub)}</div>`:'';
   const a=`class="si ${it.kind}${sel}" data-id="${it.id}" style="left:${it.x}%;top:${it.y}%"`;
   if(it.kind==='box')return `<div ${a}><div class="bx"><div class="lb">${lb}</div>${sb}</div></div>`;
-  if(it.kind==='vocal')return `<div ${a}><div class="lb">${lb}</div><svg viewBox="0 0 40 84" aria-hidden="true"><path d="M20 84V6M9 18L20 5L31 18"/><circle cx="20" cy="62" r="12"/></svg>${sb}</div>`;
+  if(it.kind==='vocal')return `<div ${a}><div class="lb">${lb}</div><svg viewBox="0 0 40 84" aria-hidden="true"><path d="M20 84V6M9 18L20 5L31 18"/><circle cx="20" cy="44.5" r="12"/></svg>${sb}</div>`;
   if(it.kind==='mic')return `<div ${a}><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="19.1" cy="19.1" r="7.8"/><path d="M30.7 6.9L6.4 31.1M6.4 25.7V31.1H11.6"/></svg><div class="lb">${lb}</div></div>`;
   return `<div ${a}>${lb}</div>`;
 }
@@ -1008,9 +1008,30 @@ function notesHTML(text){
 }
 function buildPage(kind){
   if(kind==='stage'){
-    return `<section class="page">${headHTML('stage')}${metaHTML('stage')}<div class="p-text">${esc(state.stage.notes)}</div>${stageBoxHTML(false)}<div class="p-lineup">${esc(state.stage.lineup)}</div></section>`;
+    const page=fs=>`<section class="page">${headHTML('stage')}${metaHTML('stage')}<div class="p-text"${fs?` style="font-size:${fs}px"`:''}>${esc(state.stage.notes)}</div>${stageBoxHTML(false)}<div class="p-lineup">${esc(state.stage.lineup)}</div></section>`;
+    return page(stageNotesSize(page));
   }
   return `<section class="page">${headHTML(kind)}${metaHTML(kind)}${tableHTML(kind)}${notesHTML(kind==='pa'?state.paNotes:state.lightNotes)}</section>`;
+}
+/* セット図ページがA4 1枚に収まるまで前書きの文字を小さくする */
+const A4H=1122,NOTES_FS=15.5,NOTES_MIN=8;
+let notesFit={key:'',fs:0};
+function stageNotesSize(page){
+  const key=page(0)+'|'+document.fonts.status;
+  if(notesFit.key===key)return notesFit.fs;
+  const host=document.createElement('div');
+  host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;visibility:hidden;pointer-events:none';
+  document.body.appendChild(host);
+  let fs=0;
+  try{
+    const fits=f=>{host.innerHTML=page(f);return host.firstElementChild.offsetHeight<=A4H};
+    if(!fits(0)){
+      fs=NOTES_MIN;
+      for(let f=NOTES_FS-0.5;f>NOTES_MIN;f-=0.5){if(fits(f)){fs=f;break}}
+    }
+  }finally{host.remove()}
+  notesFit={key,fs};
+  return fs;
 }
 function selectedPages(){
   const o=state.out;
@@ -1212,6 +1233,7 @@ function syncRail(){const r=$('#rail');if(r)r.open=!railMq.matches}
 syncRail();
 try{railMq.addEventListener('change',syncRail)}catch(e){}
 connectDb().then(loadShared);
+try{document.fonts.ready.then(renderPreview)}catch(e){}
 })();
 </script>
 
