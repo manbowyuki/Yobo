@@ -467,16 +467,16 @@ function seed(){
       items:[
         {"id": "s1", "kind": "box", "label": "Dr.", "sub": "（1タム）", "x": 50, "y": 15},
         {"id": "s2", "kind": "mic", "label": "Cho.", "sub": "", "x": 68, "y": 9},
-        {"id": "s3", "kind": "text", "label": "【Dr持込】\nスネア、キックペダル、ライド、\nハイハット、スプラッシュ、クラッシュ)\nレンタル：シンバルスタンド1本", "sub": "", "x": 50, "y": 32},
+        {"id": "s3", "kind": "text", "label": "【持込】\nスネア、キックペダル、ライド、\nハイハット、スプラッシュ、クラッシュ)\nレンタル：シンバルスタンド1本", "sub": "", "x": 50, "y": 32},
         {"id": "s4", "kind": "box", "label": "Ba Amp.", "sub": "", "x": 20, "y": 43},
         {"id": "s5", "kind": "box", "label": "JC", "sub": "", "x": 80, "y": 43},
         {"id": "s6", "kind": "text", "label": "※上下両方マイクケーブルを\nマイクスタンドに巻かないでください\n（ハンドマイクに切り替えるときがあるため）", "sub": "", "x": 50, "y": 65},
-        {"id": "s7", "kind": "vocal", "label": "Vo./Ba", "sub": "【Ba持込】\nマイクホルダー/TELEFUNKEN M80\nDI（ライン足元から）\nXvibeU4受信機を装着\n（送信機をお渡しします）", "x": 20, "y": 76},
-        {"id": "s8", "kind": "vocal", "label": "Vo./Gt", "sub": "【Gt持込】\nSHURE SM58", "x": 80, "y": 70},
+        {"id": "s7", "kind": "vocal", "label": "Vo./Ba", "sub": "【持込】\nマイクホルダー/TELEFUNKEN M80\nDI（ライン足元から）\nXvibeU4受信機を装着\n（送信機をお渡しします）", "x": 20, "y": 76},
+        {"id": "s8", "kind": "vocal", "label": "Vo./Gt", "sub": "【持込】\nSHURE SM58", "x": 80, "y": 70},
         {"id": "s9", "kind": "box", "label": "お立ち台", "sub": "(お借りしたいです)", "x": 50, "y": 81}
       ]
     },
-    imported:['stage-di'],stageRev:3,
+    imported:['stage-di'],stageRev:4,
     out:{pa:true,light:true,stage:true},
     saved:[]
   };
@@ -590,9 +590,12 @@ async function loadShared(){
       if(!state.stageRev)state.stage=Object.assign({},state.stage,{notes:st.notes||'',lineup:st.lineup||'',items:clone(st.items)});
       else{
         st.items.forEach(it=>{if(it&&it.id&&!state.stage.items.some(x=>x.id===it.id))state.stage.items.push(clone(it))});
-        /* 前書きの部分的な直し：そのブラウザの前書きに元の文があるときだけ置き換える */
+        /* 文言の部分的な直し：そのブラウザの前書き・部品の文字に元の文があるときだけ置き換える */
+        const sub=(t,r)=>String(t==null?'':t).split(r.from).join(r.to||'');
         (Array.isArray(st.replace)?st.replace:[]).forEach(r=>{
-          if(r&&r.from&&(r.rev||0)>state.stageRev&&String(state.stage.notes||'').includes(r.from))state.stage.notes=state.stage.notes.split(r.from).join(r.to||'');
+          if(!r||!r.from||(r.rev||0)<=state.stageRev)return;
+          if(String(state.stage.notes||'').includes(r.from))state.stage.notes=sub(state.stage.notes,r);
+          state.stage.items.forEach(it=>{['label','sub'].forEach(k=>{if(String(it[k]||'').includes(r.from))it[k]=sub(it[k],r)})});
         });
       }
       state.stageRev=st.rev;
