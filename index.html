@@ -105,6 +105,11 @@ textarea{resize:vertical;line-height:1.5;min-height:3.4em;field-sizing:content}
 .snaps .nm{flex:1 1 180px;font-weight:700;min-width:0}
 .snaps .at{font-family:var(--f-num);font-size:12px;color:var(--muted)}
 
+.q-box{display:flex;align-items:center;gap:6px;position:relative}
+.q-box svg{position:absolute;left:10px;pointer-events:none;color:var(--muted)}
+.q-box input{padding-left:32px;width:100%}
+.q-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
+.q-row .q-box{flex:1 1 160px;min-width:0}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;vertical-align:middle}
 .seg-b{font:inherit;font-size:12px;font-weight:700;padding:4px 11px;background:var(--panel);color:var(--muted);border:0;cursor:pointer}
 .seg-b+.seg-b{border-left:1px solid var(--line)}
@@ -317,7 +322,7 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
     <div class="cols">
       <details class="card rail" id="rail" open>
         <summary class="rail-sum"><h2>曲ライブラリ <span class="pill" id="libCountRail"></span></h2></summary>
-        <div style="margin:6px 0 8px"><span class="seg" role="group" aria-label="並び順"><button class="seg-b" type="button" data-sort="bpm" aria-pressed="true">BPM順</button><button class="seg-b" type="button" data-sort="len" aria-pressed="false">長さ順</button></span></div>
+        <div class="q-row"><label class="q-box"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="qPick" data-q placeholder="曲名で検索" aria-label="曲名で検索" autocomplete="off" enterkeyhint="search"></label><span class="seg" role="group" aria-label="並び順"><button class="seg-b" type="button" data-sort="bpm" aria-pressed="true">BPM順</button><button class="seg-b" type="button" data-sort="len" aria-pressed="false">長さ順</button></span></div>
         <p class="hint">押すとセットリストの末尾に入ります。</p>
         <ul class="picks" id="pick"></ul>
       </details>
@@ -357,6 +362,7 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
       <div class="l"><h2>曲ライブラリ</h2><span class="pill" id="libCount"></span><span class="seg" role="group" aria-label="並び順"><button class="seg-b" type="button" data-sort="bpm" aria-pressed="true">BPM順</button><button class="seg-b" type="button" data-sort="len" aria-pressed="false">長さ順</button></span><span class="hint">曲名・BPM・長さ・PA/照明の要望を一度登録しておくと、毎回呼び出せます。並び順は「BPM順」「長さ順」（どちらも小さい順）で切り替えられます。</span></div>
       <div class="btns"><button class="btn primary" id="btnAddLib" type="button">＋曲を登録</button></div>
     </div>
+    <div class="q-row" style="margin:10px 0 14px"><label class="q-box"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="qLib" data-q placeholder="曲名で検索" aria-label="曲名で検索" autocomplete="off" enterkeyhint="search"></label></div>
     <ul class="lib-list" id="libList"></ul>
   </section>
 
@@ -403,6 +409,7 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
   <div class="swap-box" role="dialog" aria-modal="true" aria-labelledby="swapTitle">
     <div class="swap-head"><h3 id="swapTitle">曲を入れ替え</h3><button class="btn small" type="button" id="swapClose">閉じる</button></div>
     <p class="swap-sub" id="swapSub"></p>
+    <div class="q-row" style="padding:0 16px;margin-top:0"><label class="q-box"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="qSwap" data-q placeholder="曲名で検索" aria-label="曲名で検索" autocomplete="off" enterkeyhint="search"></label><span class="seg" role="group" aria-label="並び順"><button class="seg-b" type="button" data-sort="bpm" aria-pressed="true">BPM順</button><button class="seg-b" type="button" data-sort="len" aria-pressed="false">長さ順</button></span></div>
     <ul class="swap-list" id="swapList"></ul>
   </div>
 </div>
@@ -710,10 +717,11 @@ function renderPick(){
   $('#libCount').textContent=nLib;$('#libCountRail').textContent=nLib;
   const used=new Map();
   state.set.forEach(i=>{if(i.songId)used.set(i.songId,(used.get(i.songId)||0)+1)});
-  $('#pick').innerHTML=state.lib.length?sortedLib().map(s=>`<li><button class="pick" type="button" data-add-song="${s.id}">
+  const list=filteredLib('qPick');
+  $('#pick').innerHTML=list.length?list.map(s=>`<li><button class="pick" type="button" data-add-song="${s.id}">
     <span class="pk-t">${esc(s.title)}${used.has(s.id)?'<em class="used">使用中</em>':''}</span>
     <span class="pk-m">${s.bpm?esc(s.bpm)+' BPM':''}${s.bpm&&s.len?' · ':''}${s.len?esc(fmt(s.len))+'分':''}</span>
-    <span class="pk-plus" aria-hidden="true">＋</span></button></li>`).join(''):'<li class="empty">「曲ライブラリ」タブで曲を登録してください。</li>';
+    <span class="pk-plus" aria-hidden="true">＋</span></button></li>`).join(''):(state.lib.length?noHit('qPick',''):'<li class="empty">「曲ライブラリ」タブで曲を登録してください。</li>');
 }
 function flashRow(id){
   const li=$(`#setList [data-id="${id}"]`);
@@ -772,11 +780,20 @@ let swapId=null;
 function openSwap(it){
   swapId=it.id;
   $('#swapSub').textContent='「'+(it.title||'この曲')+'」を入れ替える曲を選んでください。';
-  $('#swapList').innerHTML=sortedLib().map(s=>`<li><button class="pick${s.id===it.songId?' cur':''}" type="button" data-swap-to="${s.id}">
-    <span class="pk-t">${esc(s.title)}${s.id===it.songId?'<em class="used">今の曲</em>':''}</span>
-    <span class="pk-m">${s.bpm?esc(s.bpm)+' BPM':''}${s.bpm&&s.len?' · ':''}${s.len?esc(fmt(s.len))+'分':''}</span></button></li>`).join('')||'<li class="empty">曲ライブラリが空です。</li>';
+  $('#qSwap').value='';
+  renderSwap();
   $('#swapBg').hidden=false;
 }
+function renderSwap(){
+  const it=state.set.find(x=>x.id===swapId);if(!it)return;
+  const list=filteredLib('qSwap');
+  $('#swapList').innerHTML=list.map(s=>`<li><button class="pick${s.id===it.songId?' cur':''}" type="button" data-swap-to="${s.id}">
+    <span class="pk-t">${esc(s.title)}${s.id===it.songId?'<em class="used">今の曲</em>':''}</span>
+    <span class="pk-m">${s.bpm?esc(s.bpm)+' BPM':''}${s.bpm&&s.len?' · ':''}${s.len?esc(fmt(s.len))+'分':''}</span></button></li>`).join('')||(state.lib.length?noHit('qSwap',''):'<li class="empty">曲ライブラリが空です。</li>');
+}
+$('#qPick').addEventListener('input',renderPick);
+$('#qLib').addEventListener('input',renderLib);
+$('#qSwap').addEventListener('input',renderSwap);
 function closeSwap(){$('#swapBg').hidden=true;swapId=null}
 $('#swapClose').addEventListener('click',closeSwap);
 $('#swapBg').addEventListener('click',e=>{
@@ -897,6 +914,22 @@ function libHTML(s){
   </div>
 </li>`;
 }
+/* 曲名の部分一致検索：全角/半角・大文字/小文字・ひらがな/カタカナ・空白の違いは区別しない */
+function normQ(t){
+  return String(t==null?'':t).normalize('NFKC').toLowerCase()
+    .replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60))
+    .replace(/\s+/g,'');
+}
+function qVal(id){const el=$('#'+id);return el?normQ(el.value):''}
+function filteredLib(id){
+  const q=qVal(id);
+  const list=sortedLib();
+  return q?list.filter(s=>normQ(s.title).includes(q)):list;
+}
+function noHit(id,fallback){
+  const el=$('#'+id),q=el?el.value.trim():'';
+  return `<li class="empty">${q?'「'+esc(q)+'」に一致する曲はありません。':fallback}</li>`;
+}
 function sortedLib(){
   const n=x=>(x===''||x==null||!isFinite(Number(x)))?Infinity:Number(x);
   const k1=state.libSort==='len'?'len':'bpm',k2=k1==='len'?'bpm':'len';
@@ -904,17 +937,19 @@ function sortedLib(){
 }
 function setSort(k){
   state.libSort=k==='len'?'len':'bpm';
-  touch();renderLib();renderPick();
+  touch();renderLib();renderPick();if(!$('#swapBg').hidden)renderSwap();
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-sort]');
   if(b)setSort(b.dataset.sort);
 });
 function renderLib(){
-  $('#libList').innerHTML=state.lib.length?sortedLib().map(libHTML).join(''):'<li class="empty">まだ曲がありません。「＋曲を登録」から追加してください。</li>';
+  const list=filteredLib('qLib');
+  $('#libList').innerHTML=list.length?list.map(libHTML).join(''):(state.lib.length?noHit('qLib',''):'<li class="empty">まだ曲がありません。「＋曲を登録」から追加してください。</li>');
 }
 $('#btnAddLib').addEventListener('click',()=>{
   const s={id:uid(),title:'新しい曲',bpm:120,len:4,pa:'',light:''};
+  $('#qLib').value='';
   state.lib.push(s);renderLib();renderPick();touch();
   const li=$(`#libList [data-id="${s.id}"] .r-title`);if(li){li.scrollIntoView({block:'center'});li.focus();li.select()}
 });
