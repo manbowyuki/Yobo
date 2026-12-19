@@ -285,7 +285,7 @@
    "id": "preset-261222-old",
    "label": "2026/12/22 池袋Adm(旧)",
    "at": 1797649200000,
-   "rev": 1,
+   "rev": 3,
    "data": {
     "event": {
      "band": "旧leroy",
@@ -525,7 +525,7 @@
    "id": "preset-261222-new",
    "label": "2026/12/22 池袋Adm(新)",
    "at": 1797649200001,
-   "rev": 1,
+   "rev": 3,
    "data": {
     "event": {
      "band": "新leroy",

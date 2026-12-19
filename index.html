@@ -489,6 +489,12 @@ function seed(){
     saved:[]
   };
 }
+/* 一時的に入場SEを固定欄（entrySe）にしていた版のデータを、セットリストの先頭の行に戻す */
+function restoreEntrySe(set,e){
+  set=Array.isArray(set)?set:[];
+  if(!e||typeof e!=='object'||set.some(i=>i&&i.k==='se'&&/入場/.test(i.title||'')))return set;
+  return [{id:'se'+uid(),k:'se',title:e.title||'入場SE',bpm:'',len:e.len==null?'':e.len,pa:e.pa||'',light:e.light||''}].concat(set);
+}
 function normalize(s){
   const d=seed();
   const o=Object.assign({},d,s||{});
@@ -507,6 +513,7 @@ function normalize(s){
   if(!Array.isArray(o.stage.items))o.stage.items=d.stage.items;
   const isExit=i=>i&&i.k==='se'&&i.title==='退場SE';
   o.set=o.set.filter(i=>!isExit(i));
+  if(o.entrySe){o.set=restoreEntrySe(o.set,o.entrySe);delete o.entrySe}
   o.saved.forEach(sv=>{if(sv.data&&Array.isArray(sv.data.set))sv.data.set=sv.data.set.filter(i=>!isExit(i))});
   return o;
 }
@@ -1339,7 +1346,7 @@ $('#snapList').addEventListener('click',e=>{
   if(b.dataset.sn==='load'){
     arm(b,'いまの内容を置き換える？',()=>{
       const d=clone(s.data);
-      state.event=Object.assign({},state.event,d.event);state.set=d.set.filter(i=>!(i.k==='se'&&i.title==='退場SE'));state.paNotes=d.paNotes;state.lightNotes=d.lightNotes;if(d.exitSe)state.exitSe=Object.assign({},state.exitSe,d.exitSe);
+      state.event=Object.assign({},state.event,d.event);state.set=restoreEntrySe(d.set.filter(i=>!(i.k==='se'&&i.title==='退場SE')),d.entrySe);state.paNotes=d.paNotes;state.lightNotes=d.lightNotes;if(d.exitSe)state.exitSe=Object.assign({},state.exitSe,d.exitSe);
       syncSetFromLib();renderAll();touch();toast('呼び出しました');
     });
   }else{
