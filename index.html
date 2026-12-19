@@ -498,6 +498,7 @@ function normalize(s){
   o.exitSe=Object.assign({title:'退場SE',pa:EXIT_PA,light:''},(s&&s.exitSe)||{});
   if(o.libSort!=='len')o.libSort='bpm';
   if(!Array.isArray(o.imported))o.imported=[];
+  if(!Array.isArray(o.presetOff))o.presetOff=[];
   if(o.imported.indexOf('stage-di')<0){
     if(!o.stage.items.some(i=>i.label==='DI持ち込み'))o.stage.items.push({id:'sdi',kind:'text',label:'DI持ち込み',sub:'',x:18,y:37});
     o.imported.push('stage-di');
@@ -546,6 +547,15 @@ async function loadShared(){
       if(s.id!==t.id&&t.id){state.set.forEach(i=>{if(i.songId===s.id)i.songId=t.id});s.id=t.id;ch=true}
       if(s.rev==null){s.rev=t.rev||0;ch=true}
       else if(s.rev<(t.rev||0)){Object.assign(s,{title:t.title,bpm:t.bpm,len:t.len,pa:t.pa||'',light:t.light||'',rev:t.rev});delete s.dirty;ch=true}
+    });
+    /* library.json の sheets は、どのブラウザでも最初から「保存したライブ」に入るシート。
+       その端末で削除したものは presetOff に記録し、次から入れない。rev が上がったら中身を更新する */
+    (Array.isArray(j.sheets)?j.sheets:[]).forEach(p=>{
+      if(!p||!p.id||!p.data||state.presetOff.indexOf(p.id)>=0)return;
+      const sv={id:p.id,label:p.label,at:p.at||0,data:p.data,preset:true,rev:p.rev||1};
+      const cur=state.saved.find(x=>x.id===p.id);
+      if(!cur){state.saved.push(sv);state.saved.sort((a,b)=>(a.at||0)-(b.at||0));ch=true}
+      else if((cur.rev||0)<sv.rev){Object.assign(cur,sv);ch=true}
     });
     if(syncSetFromLib())ch=true;
     if(ch){touch();renderAll();toast('共有ライブラリを更新しました')}
@@ -1337,6 +1347,7 @@ $('#snapList').addEventListener('click',e=>{
       if(s.shared&&shareOn){
         if(!(await sheetApi('DELETE',null,s.id))){toast('削除できませんでした。通信状況を確認してください');return}
       }
+      if(s.preset&&state.presetOff.indexOf(s.id)<0)state.presetOff.push(s.id);
       state.saved=state.saved.filter(x=>x.id!==s.id);renderMemo();touch();
     });
   }
@@ -1389,6 +1400,7 @@ async function syncSheets(){
     const pending=[];
     const merged=[];
     state.saved.forEach(sv=>{
+      if(sv.preset){merged.push(sv);return}
       if(remote.has(sv.id)){const r=remote.get(sv.id);merged.push({id:r.id,label:r.label,at:r.at,data:r.data,shared:true});remote.delete(sv.id)}
       else if(!sv.shared){merged.push(sv);pending.push(sv)}
     });
