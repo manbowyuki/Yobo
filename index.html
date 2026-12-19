@@ -201,7 +201,9 @@ textarea{resize:vertical;line-height:1.5;min-height:3.4em;field-sizing:content}
 .fixed-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:10px 12px;border:1px dashed var(--line);border-left:5px solid var(--muted);border-radius:8px;background:var(--panel-2);color:var(--muted)}
 .fixed-row strong{color:var(--ink)}
 .exit-grid{flex:1 1 100%;display:grid;grid-template-columns:minmax(120px,180px) 1fr 1fr;gap:10px;color:var(--ink)}
-@media (max-width:640px){.exit-grid{grid-template-columns:1fr}}
+.entry-grid{grid-template-columns:minmax(120px,180px) 90px 1fr 1fr}
+.entry-se{margin:0 0 8px}
+@media (max-width:640px){.exit-grid,.entry-grid{grid-template-columns:1fr}}
 .lib-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .lib-row .r-actions{margin-left:0}
 
@@ -332,7 +334,6 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
         <div class="set-bar">
           <div class="l"><h2>セットリスト</h2><span id="total" class="pill"></span></div>
           <div class="btns">
-            <button class="btn small" type="button" data-add="se-in">＋入場SE</button>
             <button class="btn small" type="button" data-add="mc">＋MC</button>
             
             <button class="btn small" type="button" data-add="free">＋その他</button>
@@ -342,6 +343,14 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
           <span class="k">要望の表示</span>
           <button class="tg" type="button" data-tg="pa" aria-pressed="false"><span class="sw" aria-hidden="true"></span>PA</button>
           <button class="tg" type="button" data-tg="light" aria-pressed="false"><span class="sw" aria-hidden="true"></span>照明</button>
+        </div>
+        <div class="fixed-row exit-se entry-se"><strong>入場SE</strong><span>位置は固定です（表の最初に入ります）。曲数には数えません。長さは合計に入ります。</span>
+          <div class="exit-grid entry-grid">
+            <label class="fld"><span>表示名</span><input type="text" data-bind="entrySe.title" autocomplete="off"></label>
+            <label class="fld"><span>長さ（分）</span><input type="number" min="0" step="0.5" data-bind="entrySe.len"></label>
+            <label class="fld"><span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>PAへの要望</span><textarea data-bind="entrySe.pa" rows="2"></textarea></label>
+            <label class="fld"><span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>照明への要望</span><textarea data-bind="entrySe.light" rows="2"></textarea></label>
+          </div>
         </div>
         <ol class="rows" id="setList"></ol>
         <div class="fixed-row exit-se"><strong>退場SE</strong><span>位置は固定です（表の最後、合計の上に自動で入ります）。長さは空欄です。文言はここで直せます。</span>
@@ -489,6 +498,15 @@ function seed(){
     saved:[]
   };
 }
+/* 入場SEは表の最初に固定する（state.entrySe）。
+   以前の形式でセットリストの行として入っていた入場SEは、ここに移す */
+function takeEntrySe(set){
+  set=Array.isArray(set)?set:[];
+  const i=set.findIndex(x=>x&&((x.k==='se'&&/入場/.test(x.title||''))||(x.k==='song'&&/^入場\s*SE$/i.test(x.title||''))));
+  if(i<0)return {set,entry:{title:'入場SE',len:1,pa:'',light:''}};
+  const x=set[i];
+  return {set:set.filter((_,j)=>j!==i),entry:{title:x.title||'入場SE',len:x.len===''||x.len==null?'':x.len,pa:x.pa||'',light:x.light||''}};
+}
 function normalize(s){
   const d=seed();
   const o=Object.assign({},d,s||{});
@@ -505,6 +523,8 @@ function normalize(s){
   }
   ['lib','set','saved'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});
   if(!Array.isArray(o.stage.items))o.stage.items=d.stage.items;
+  if(!o.entrySe||typeof o.entrySe!=='object'){const m=takeEntrySe(o.set);o.set=m.set;o.entrySe=m.entry}
+  o.entrySe=Object.assign({title:'入場SE',len:1,pa:'',light:''},o.entrySe);
   const isExit=i=>i&&i.k==='se'&&i.title==='退場SE';
   o.set=o.set.filter(i=>!isExit(i));
   o.saved.forEach(sv=>{if(sv.data&&Array.isArray(sv.data.set))sv.data.set=sv.data.set.filter(i=>!isExit(i))});
@@ -647,8 +667,9 @@ function schedulePreview(){
 }
 
 /* ---------- 合計 ---------- */
+function totalLen(){return state.set.reduce((a,i)=>a+(parseFloat(i.len)||0),parseFloat(state.entrySe.len)||0)}
 function updateTotal(){
-  const t=state.set.reduce((a,i)=>a+(parseFloat(i.len)||0),0);
+  const t=totalLen();
   const m=parseFloat(state.event.minutes)||0;
   const el=$('#total');
   const diff=m-t;
@@ -677,7 +698,7 @@ function onBound(e){
   else v=el.value;
   setPath(state,p,v);
   touch();
-  if(p==='event.minutes')updateTotal();
+  if(p==='event.minutes'||p==='entrySe.len')updateTotal();
   if(p==='event.band')renderStageCanvas();
   schedulePreview();
 }
@@ -759,7 +780,6 @@ function addSpecial(type){
   const base={id:uid(),bpm:'',pa:'',light:''};
   let it;
   if(type==='mc'){it=Object.assign(base,{k:'mc',title:'MC',len:1});state.set.push(it)}
-  else if(type==='se-in'){it=Object.assign(base,{k:'se',title:'入場SE',len:1});state.set.unshift(it)}
   else if(type==='se-out'){it=Object.assign(base,{k:'se',title:'退場SE',len:1});state.set.push(it)}
   else{it=Object.assign(base,{k:'free',title:'転換',len:1});state.set.push(it)}
   renderSet();updateTotal();touch();schedulePreview();flashRow(it.id);
@@ -1103,7 +1123,7 @@ function tableHTML(kind,from,to,last){
     const req=(kind==='pa'?it.pa:it.light)||'';
     return `<tr><td class="c">${song?n:''}</td><td class="${song?'':'c'}">${esc(it.title)}</td><td class="c">${song&&it.bpm!==''?esc(it.bpm):''}</td><td class="c">${it.len?esc(fmt(it.len)):''}</td><td class="req">${esc(req)}</td></tr>`;
   }).join('');
-  return `<table class="p-tbl${state.set.length>13?' compact':''}"><colgroup><col style="width:50px"><col style="width:232px"><col style="width:58px"><col style="width:60px"><col></colgroup><thead><tr><th>曲順</th><th>曲名</th><th>BPM</th><th>曲の<br>長さ</th><th>要望</th></tr></thead><tbody>${rows}${last?`<tr><td class="c"></td><td class="c">${esc(state.exitSe.title)}</td><td class="c"></td><td class="c"></td><td class="req">${esc(kind==='pa'?state.exitSe.pa:state.exitSe.light)}</td></tr><tr class="tot"><td class="c"></td><td class="c">合計</td><td class="c"></td><td class="c">${fmt(state.set.reduce((a,i)=>a+(parseFloat(i.len)||0),0))}</td><td class="req"></td></tr>`:''}</tbody></table>`;
+  return `<table class="p-tbl${state.set.length>13?' compact':''}"><colgroup><col style="width:50px"><col style="width:232px"><col style="width:58px"><col style="width:60px"><col></colgroup><thead><tr><th>曲順</th><th>曲名</th><th>BPM</th><th>曲の<br>長さ</th><th>要望</th></tr></thead><tbody>${from===0?`<tr><td class="c"></td><td class="c">${esc(state.entrySe.title)}</td><td class="c"></td><td class="c">${state.entrySe.len!==''&&state.entrySe.len!=null?esc(fmt(state.entrySe.len)):''}</td><td class="req">${esc(kind==='pa'?state.entrySe.pa:state.entrySe.light)}</td></tr>`:''}${rows}${last?`<tr><td class="c"></td><td class="c">${esc(state.exitSe.title)}</td><td class="c"></td><td class="c"></td><td class="req">${esc(kind==='pa'?state.exitSe.pa:state.exitSe.light)}</td></tr><tr class="tot"><td class="c"></td><td class="c">合計</td><td class="c"></td><td class="c">${fmt(totalLen())}</td><td class="req"></td></tr>`:''}</tbody></table>`;
 }
 function notesHTML(text){
   const lines=String(text||'').split('\n').map(s=>s.trim()).filter(Boolean);
@@ -1339,7 +1359,7 @@ $('#snapList').addEventListener('click',e=>{
   if(b.dataset.sn==='load'){
     arm(b,'いまの内容を置き換える？',()=>{
       const d=clone(s.data);
-      state.event=Object.assign({},state.event,d.event);state.set=d.set.filter(i=>!(i.k==='se'&&i.title==='退場SE'));state.paNotes=d.paNotes;state.lightNotes=d.lightNotes;if(d.exitSe)state.exitSe=Object.assign({},state.exitSe,d.exitSe);
+      state.event=Object.assign({},state.event,d.event);state.set=d.set.filter(i=>!(i.k==='se'&&i.title==='退場SE'));if(d.entrySe)state.entrySe=Object.assign({title:'入場SE',len:1,pa:'',light:''},d.entrySe);else{const m=takeEntrySe(state.set);state.set=m.set;state.entrySe=m.entry}state.paNotes=d.paNotes;state.lightNotes=d.lightNotes;if(d.exitSe)state.exitSe=Object.assign({},state.exitSe,d.exitSe);
       syncSetFromLib();renderAll();touch();toast('呼び出しました');
     });
   }else{
@@ -1355,7 +1375,7 @@ $('#snapList').addEventListener('click',e=>{
 $('#btnSnap').addEventListener('click',async()=>{
   const e=state.event;
   const label=(fmtDate(e.date)||'日付なし')+' '+(e.venue||'会場未設定');
-  const sv={id:uid(),label,at:Date.now(),data:clone({event:state.event,set:state.set,paNotes:state.paNotes,lightNotes:state.lightNotes,exitSe:state.exitSe})};
+  const sv={id:uid(),label,at:Date.now(),data:clone({event:state.event,set:state.set,paNotes:state.paNotes,lightNotes:state.lightNotes,entrySe:state.entrySe,exitSe:state.exitSe})};
   state.saved.push(sv);
   renderMemo();touch();
   if(shareOn&&await uploadSheet(sv)){renderMemo();touch();toast('保存して共有しました：'+label)}
