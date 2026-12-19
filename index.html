@@ -462,21 +462,20 @@ function seed(){
     paNotes:'上手のギターボーカルの声に全曲通してショートディレイをかけてください。\nドラムが始まったらSEを切ってください。',
     lightNotes:'',
     stage:{
-      notes:'※基本ツインボーカルです、時々ドラムがコーラスで入ります。\nフロント前2人のモニターにドラム3点とそれぞれ自分の声の返しをください。\n\n※ボーカルが主体のロックバンドになります。中音は自分達が聞きやすいように作るので、外音でベースやギターの音量が物足りない場合、PAさんの方でしっかり出して頂いて構いません。',
-      lineup:'編成：（上手）Vo/Gt,（下手）Ba/Vo, Dr/Cho',
+      notes:"【（下手）Ba/Voはイヤモニ持込】\n・Xvibe U4\n・送信機はPA担当者へお渡しします\n・独立AUX MIX希望です\nMonitor Mixは以下をください。\n1. 自分のボーカル（メイン）\n2. 自分のベース\n3. バスドラム（少量）\nイヤホンは片耳装着します。足元のフロアモニターは通常どおり使用します。\n\n【バンド全体の音響に関して】\n※基本ツインボーカルです。時々ドラムがコーラスで入ります。フロント前2人のモニターにドラム3点とそれぞれ自分の声の返しをください。\n※ボーカルが主体のロックバンドになります。中音は自分達が聞きやすいように作るので、外音でベースやギターの音量が物足りない場合、PAさんの方でしっかり出して頂いて構いません。",
+      lineup:"編成：3人（Vo/Gt, Vo/Ba, Dr/Cho）",
       items:[
-        {id:'s1',kind:'box',label:'Dr.',sub:'（1タム）',x:50,y:15},
-        {id:'s2',kind:'mic',label:'Cho.',sub:'',x:68,y:9},
-        {id:'s3',kind:'text',label:'(持込:スネア、キックペダル、ライド、\nハイハット、スプラッシュ、クラッシュ)\nレンタル：シンバルスタンド1本',sub:'',x:50,y:33},
-        {id:'s4',kind:'box',label:'Ba Amp.',sub:'',x:20,y:47},
-        {id:'s5',kind:'box',label:'JC',sub:'',x:80,y:47},
-        {id:'s6',kind:'text',label:'※上下両方マイクケーブルを\nマイクスタンドに巻かないでください\n（ハンドマイクに切り替えるときがあるため）',sub:'',x:50,y:55},
-        {id:'s7',kind:'vocal',label:'Vo./Ba',sub:'(持込:マイクホルダー/\nTELEFUNKEN M80)',x:20,y:77},
-        {id:'s8',kind:'vocal',label:'Vo./Gt',sub:'(持込:SHURE SM58)',x:80,y:77},
-        {id:'s9',kind:'box',label:'お立ち台',sub:'(お借りしたいです)',x:50,y:81},
-        {id:'s10',kind:'text',label:'DI持ち込み',sub:'',x:18,y:37}
+        {"id": "s1", "kind": "box", "label": "Dr.", "sub": "（1タム）", "x": 50, "y": 15},
+        {"id": "s2", "kind": "mic", "label": "Cho.", "sub": "", "x": 68, "y": 9},
+        {"id": "s3", "kind": "text", "label": "【Dr持込】\nスネア、キックペダル、ライド、\nハイハット、スプラッシュ、クラッシュ)\nレンタル：シンバルスタンド1本", "sub": "", "x": 50, "y": 32},
+        {"id": "s4", "kind": "box", "label": "Ba Amp.", "sub": "", "x": 20, "y": 43},
+        {"id": "s5", "kind": "box", "label": "JC", "sub": "", "x": 80, "y": 43},
+        {"id": "s6", "kind": "text", "label": "※上下両方マイクケーブルを\nマイクスタンドに巻かないでください\n（ハンドマイクに切り替えるときがあるため）", "sub": "", "x": 50, "y": 65},
+        {"id": "s7", "kind": "vocal", "label": "Vo./Ba", "sub": "【Ba持込】\nマイクホルダー/TELEFUNKEN M80\nDI（ライン足元から）\nXvibeU4受信機を装着\n（送信機をお渡しします）", "x": 20, "y": 76},
+        {"id": "s8", "kind": "vocal", "label": "Vo./Gt", "sub": "【Gt持込】\nSHURE SM58", "x": 80, "y": 70}
       ]
     },
+    imported:['stage-di'],stageRev:1,
     out:{pa:true,light:true,stage:true},
     saved:[]
   };
@@ -522,6 +521,7 @@ function normalize(s){
   o.out=Object.assign({pa:true,light:true,stage:true},(s&&s.out)||{});
   if(o.libSort!=='len')o.libSort='bpm';
   if(!Array.isArray(o.imported))o.imported=[];
+  o.stageRev=(s&&s.stageRev)||0;
   if(!Array.isArray(o.presetOff))o.presetOff=[];
   if(o.imported.indexOf('stage-di')<0){
     if(!o.stage.items.some(i=>i.label==='DI持ち込み'))o.stage.items.push({id:'sdi',kind:'text',label:'DI持ち込み',sub:'',x:18,y:37});
@@ -581,6 +581,14 @@ async function loadShared(){
       if(!cur){state.saved.push(sv);state.saved.sort((a,b)=>(a.at||0)-(b.at||0));ch=true}
       else if((cur.rev||0)<sv.rev){Object.assign(cur,sv);ch=true}
     });
+    /* library.json の stage は全員のセット図の初期内容。rev が上がったら各ブラウザのセット図を置き換える */
+    const st=j.stage;
+    if(st&&Array.isArray(st.items)&&(state.stageRev||0)<(st.rev||0)){
+      state.stage=Object.assign({},state.stage,{notes:st.notes||'',lineup:st.lineup||'',items:clone(st.items)});
+      state.stageRev=st.rev;
+      if(state.imported.indexOf('stage-di')<0)state.imported.push('stage-di');
+      ch=true;
+    }
     if(syncSetFromLib())ch=true;
     if(ch){touch();renderAll();toast('共有ライブラリを更新しました')}
   }catch(e){}
