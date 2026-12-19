@@ -462,7 +462,7 @@ function seed(){
     paNotes:'上手のギターボーカルの声に全曲通してショートディレイをかけてください。\nドラムが始まったらSEを切ってください。',
     lightNotes:'',
     stage:{
-      notes:"【（下手）Ba/Voはイヤモニ持込】\n・Xvibe U4\n・送信機はPA担当者へお渡しします\n・独立AUX MIX希望です\nMonitor Mixは以下をください。\n1. 自分のボーカル（メイン）\n2. 自分のベース\n3. バスドラム（少量）\nイヤホンは片耳装着します。足元のフロアモニターは通常どおり使用します。\n\n【バンド全体の音響に関して】\n※基本ツインボーカルです。時々ドラムがコーラスで入ります。フロント前2人のモニターにドラム3点とそれぞれ自分の声の返しをください。\n※ボーカルが主体のロックバンドになります。中音は自分達が聞きやすいように作るので、外音でベースやギターの音量が物足りない場合、PAさんの方でしっかり出して頂いて構いません。",
+      notes:"【（下手）Ba/Voはイヤモニ持込】\n・Xvibe U4\n・送信機はPA担当者へお渡しします\n・独立AUX MIX希望です\nMonitor Mixは以下をください。\n1. 自分のボーカル（メイン）\n2. 自分のベース\n3. ドラム3点\nイヤホンは片耳装着します。足元のフロアモニターは通常どおり使用します。\n\n【バンド全体の音響に関して】\n※基本ツインボーカルです。時々ドラムがコーラスで入ります。フロント前2人のモニターにドラム3点とそれぞれ自分の声の返しをください。\n※ボーカルが主体のロックバンドになります。中音は自分達が聞きやすいように作るので、外音でベースやギターの音量が物足りない場合、PAさんの方でしっかり出して頂いて構いません。",
       lineup:"編成：3人（Vo/Gt, Vo/Ba, Dr/Cho）",
       items:[
         {"id": "s1", "kind": "box", "label": "Dr.", "sub": "（1タム）", "x": 50, "y": 15},
@@ -476,7 +476,7 @@ function seed(){
         {"id": "s9", "kind": "box", "label": "お立ち台", "sub": "(お借りしたいです)", "x": 50, "y": 81}
       ]
     },
-    imported:['stage-di'],stageRev:2,
+    imported:['stage-di'],stageRev:3,
     out:{pa:true,light:true,stage:true},
     saved:[]
   };
@@ -588,7 +588,13 @@ async function loadShared(){
     const st=j.stage;
     if(st&&Array.isArray(st.items)&&(state.stageRev||0)<(st.rev||0)){
       if(!state.stageRev)state.stage=Object.assign({},state.stage,{notes:st.notes||'',lineup:st.lineup||'',items:clone(st.items)});
-      else st.items.forEach(it=>{if(it&&it.id&&!state.stage.items.some(x=>x.id===it.id))state.stage.items.push(clone(it))});
+      else{
+        st.items.forEach(it=>{if(it&&it.id&&!state.stage.items.some(x=>x.id===it.id))state.stage.items.push(clone(it))});
+        /* 前書きの部分的な直し：そのブラウザの前書きに元の文があるときだけ置き換える */
+        (Array.isArray(st.replace)?st.replace:[]).forEach(r=>{
+          if(r&&r.from&&(r.rev||0)>state.stageRev&&String(state.stage.notes||'').includes(r.from))state.stage.notes=state.stage.notes.split(r.from).join(r.to||'');
+        });
+      }
       state.stageRev=st.rev;
       if(state.imported.indexOf('stage-di')<0)state.imported.push('stage-di');
       ch=true;
