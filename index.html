@@ -200,6 +200,8 @@ textarea{resize:vertical;line-height:1.5;min-height:3.4em;field-sizing:content}
 .se-line input[type=text],.se-line input:not([type]){flex:1 1 260px;width:auto}
 .fixed-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;padding:10px 12px;border:1px dashed var(--line);border-left:5px solid var(--muted);border-radius:8px;background:var(--panel-2);color:var(--muted)}
 .fixed-row strong{color:var(--ink)}
+.exit-grid{flex:1 1 100%;display:grid;grid-template-columns:minmax(120px,180px) 1fr 1fr;gap:10px;color:var(--ink)}
+@media (max-width:640px){.exit-grid{grid-template-columns:1fr}}
 .lib-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .lib-row .r-actions{margin-left:0}
 
@@ -342,7 +344,13 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
           <button class="tg" type="button" data-tg="light" aria-pressed="false"><span class="sw" aria-hidden="true"></span>照明</button>
         </div>
         <ol class="rows" id="setList"></ol>
-        <div class="fixed-row"><strong>退場SE</strong><span>固定です（編集・移動・削除はできません）。表の最後、合計の上に自動で入ります。長さは空欄です。</span></div>
+        <div class="fixed-row exit-se"><strong>退場SE</strong><span>位置は固定です（表の最後、合計の上に自動で入ります）。長さは空欄です。文言はここで直せます。</span>
+          <div class="exit-grid">
+            <label class="fld"><span>表示名</span><input type="text" data-bind="exitSe.title" autocomplete="off"></label>
+            <label class="fld"><span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>PAへの要望</span><textarea data-bind="exitSe.pa" rows="2"></textarea></label>
+            <label class="fld"><span><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>照明への要望</span><textarea data-bind="exitSe.light" rows="2"></textarea></label>
+          </div>
+        </div>
         <div class="fixed-row"><strong>合計</strong><span>全行の長さから自動計算して、表の最下行に固定表示します。</span></div>
         <p class="hint" style="margin-top:8px">左端の ⋮⋮ をドラッグ（キーボードは↑↓）で並べ替え。MCの長さはその場で変えられます。</p>
         <div class="se-line">
@@ -487,6 +495,7 @@ function normalize(s){
   o.event=Object.assign({},d.event,(s&&s.event)||{});
   o.stage=Object.assign({},d.stage,(s&&s.stage)||{});
   o.out=Object.assign({pa:true,light:true,stage:true},(s&&s.out)||{});
+  o.exitSe=Object.assign({title:'退場SE',pa:EXIT_PA,light:''},(s&&s.exitSe)||{});
   if(o.libSort!=='len')o.libSort='bpm';
   if(!Array.isArray(o.imported))o.imported=[];
   if(o.imported.indexOf('stage-di')<0){
@@ -1084,7 +1093,7 @@ function tableHTML(kind,from,to,last){
     const req=(kind==='pa'?it.pa:it.light)||'';
     return `<tr><td class="c">${song?n:''}</td><td class="${song?'':'c'}">${esc(it.title)}</td><td class="c">${song&&it.bpm!==''?esc(it.bpm):''}</td><td class="c">${it.len?esc(fmt(it.len)):''}</td><td class="req">${esc(req)}</td></tr>`;
   }).join('');
-  return `<table class="p-tbl${state.set.length>13?' compact':''}"><colgroup><col style="width:50px"><col style="width:232px"><col style="width:58px"><col style="width:60px"><col></colgroup><thead><tr><th>曲順</th><th>曲名</th><th>BPM</th><th>曲の<br>長さ</th><th>要望</th></tr></thead><tbody>${rows}${last?`<tr><td class="c"></td><td class="c">退場SE</td><td class="c"></td><td class="c"></td><td class="req">${kind==='pa'?esc(EXIT_PA):''}</td></tr><tr class="tot"><td class="c"></td><td class="c">合計</td><td class="c"></td><td class="c">${fmt(state.set.reduce((a,i)=>a+(parseFloat(i.len)||0),0))}</td><td class="req"></td></tr>`:''}</tbody></table>`;
+  return `<table class="p-tbl${state.set.length>13?' compact':''}"><colgroup><col style="width:50px"><col style="width:232px"><col style="width:58px"><col style="width:60px"><col></colgroup><thead><tr><th>曲順</th><th>曲名</th><th>BPM</th><th>曲の<br>長さ</th><th>要望</th></tr></thead><tbody>${rows}${last?`<tr><td class="c"></td><td class="c">${esc(state.exitSe.title)}</td><td class="c"></td><td class="c"></td><td class="req">${esc(kind==='pa'?state.exitSe.pa:state.exitSe.light)}</td></tr><tr class="tot"><td class="c"></td><td class="c">合計</td><td class="c"></td><td class="c">${fmt(state.set.reduce((a,i)=>a+(parseFloat(i.len)||0),0))}</td><td class="req"></td></tr>`:''}</tbody></table>`;
 }
 function notesHTML(text){
   const lines=String(text||'').split('\n').map(s=>s.trim()).filter(Boolean);
@@ -1320,7 +1329,7 @@ $('#snapList').addEventListener('click',e=>{
   if(b.dataset.sn==='load'){
     arm(b,'いまの内容を置き換える？',()=>{
       const d=clone(s.data);
-      state.event=Object.assign({},state.event,d.event);state.set=d.set.filter(i=>!(i.k==='se'&&i.title==='退場SE'));state.paNotes=d.paNotes;state.lightNotes=d.lightNotes;
+      state.event=Object.assign({},state.event,d.event);state.set=d.set.filter(i=>!(i.k==='se'&&i.title==='退場SE'));state.paNotes=d.paNotes;state.lightNotes=d.lightNotes;if(d.exitSe)state.exitSe=Object.assign({},state.exitSe,d.exitSe);
       syncSetFromLib();renderAll();touch();toast('呼び出しました');
     });
   }else{
@@ -1335,7 +1344,7 @@ $('#snapList').addEventListener('click',e=>{
 $('#btnSnap').addEventListener('click',async()=>{
   const e=state.event;
   const label=(fmtDate(e.date)||'日付なし')+' '+(e.venue||'会場未設定');
-  const sv={id:uid(),label,at:Date.now(),data:clone({event:state.event,set:state.set,paNotes:state.paNotes,lightNotes:state.lightNotes})};
+  const sv={id:uid(),label,at:Date.now(),data:clone({event:state.event,set:state.set,paNotes:state.paNotes,lightNotes:state.lightNotes,exitSe:state.exitSe})};
   state.saved.push(sv);
   renderMemo();touch();
   if(shareOn&&await uploadSheet(sv)){renderMemo();touch();toast('保存して共有しました：'+label)}
