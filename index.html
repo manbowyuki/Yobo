@@ -472,10 +472,11 @@ function seed(){
         {"id": "s5", "kind": "box", "label": "JC", "sub": "", "x": 80, "y": 43},
         {"id": "s6", "kind": "text", "label": "※上下両方マイクケーブルを\nマイクスタンドに巻かないでください\n（ハンドマイクに切り替えるときがあるため）", "sub": "", "x": 50, "y": 65},
         {"id": "s7", "kind": "vocal", "label": "Vo./Ba", "sub": "【Ba持込】\nマイクホルダー/TELEFUNKEN M80\nDI（ライン足元から）\nXvibeU4受信機を装着\n（送信機をお渡しします）", "x": 20, "y": 76},
-        {"id": "s8", "kind": "vocal", "label": "Vo./Gt", "sub": "【Gt持込】\nSHURE SM58", "x": 80, "y": 70}
+        {"id": "s8", "kind": "vocal", "label": "Vo./Gt", "sub": "【Gt持込】\nSHURE SM58", "x": 80, "y": 70},
+        {"id": "s9", "kind": "box", "label": "お立ち台", "sub": "(お借りしたいです)", "x": 50, "y": 81}
       ]
     },
-    imported:['stage-di'],stageRev:1,
+    imported:['stage-di'],stageRev:2,
     out:{pa:true,light:true,stage:true},
     saved:[]
   };
@@ -581,10 +582,13 @@ async function loadShared(){
       if(!cur){state.saved.push(sv);state.saved.sort((a,b)=>(a.at||0)-(b.at||0));ch=true}
       else if((cur.rev||0)<sv.rev){Object.assign(cur,sv);ch=true}
     });
-    /* library.json の stage は全員のセット図の初期内容。rev が上がったら各ブラウザのセット図を置き換える */
+    /* library.json の stage は全員のセット図の初期内容。
+       まだ一度も受け取っていないブラウザは丸ごと置き換え、受け取り済みのブラウザには
+       rev が上がったときに、まだ無い部品（id で判断）だけを足す。各自が直した部分はそのまま */
     const st=j.stage;
     if(st&&Array.isArray(st.items)&&(state.stageRev||0)<(st.rev||0)){
-      state.stage=Object.assign({},state.stage,{notes:st.notes||'',lineup:st.lineup||'',items:clone(st.items)});
+      if(!state.stageRev)state.stage=Object.assign({},state.stage,{notes:st.notes||'',lineup:st.lineup||'',items:clone(st.items)});
+      else st.items.forEach(it=>{if(it&&it.id&&!state.stage.items.some(x=>x.id===it.id))state.stage.items.push(clone(it))});
       state.stageRev=st.rev;
       if(state.imported.indexOf('stage-di')<0)state.imported.push('stage-di');
       ch=true;
