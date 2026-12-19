@@ -238,7 +238,7 @@ fieldset.out-sel label{display:flex;gap:6px;align-items:center;font-weight:700}
 
 <!-- A4 sheet styles. Shared verbatim with the downloaded file. Paper stays white in every theme. -->
 <style id="pageCss">
-.page{-webkit-text-size-adjust:100%;text-size-adjust:100%;width:794px;min-height:1120px;box-sizing:border-box;padding:48px 46px 44px;background:#fff;color:#000;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;text-align:left;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{-webkit-text-size-adjust:100%;text-size-adjust:100%;width:794px;height:1122px;overflow:hidden;box-sizing:border-box;padding:48px 46px 44px;background:#fff;color:#000;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;text-align:left;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page *{box-sizing:border-box}
 .p-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px}
 .p-band{font-size:28px;font-weight:900;letter-spacing:-.01em}
@@ -1068,30 +1068,69 @@ function metaHTML(kind){
   const right=(kind!=='stage'&&e.seNote&&e.seText)?'※'+e.seText:'';
   return `<div class="p-meta"><span>${esc(left)}</span><span class="r">${esc(right)}</span></div>`;
 }
-function headHTML(kind){
+const CIRCLED='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+function headHTML(kind,no){
   const e=state.event;
   const chip={pa:['PA要望','fill'],light:['照明要望','line'],stage:['セット図','fill']}[kind];
-  return `<div class="p-head"><span class="p-band">${esc(e.band)}</span>${e.kana?`<span class="p-kana">（${esc(e.kana)}）</span>`:''}<span class="p-chip ${chip[1]}">${chip[0]}</span>${kind!=='stage'&&e.minutes!==''?`<span class="p-time">持ち時間：${esc(fmt(e.minutes))}分</span>`:''}</div>`;
+  const mark=no?(CIRCLED[no-1]||'('+no+')'):'';
+  return `<div class="p-head"><span class="p-band">${esc(e.band)}</span>${e.kana?`<span class="p-kana">（${esc(e.kana)}）</span>`:''}<span class="p-chip ${chip[1]}">${chip[0]}${mark}</span>${kind!=='stage'&&e.minutes!==''?`<span class="p-time">持ち時間：${esc(fmt(e.minutes))}分</span>`:''}</div>`;
 }
-function tableHTML(kind){
+function tableHTML(kind,from,to,last){
+  if(from==null){from=0;to=state.set.length;last=true}
   let n=0;
-  const rows=state.set.map(it=>{
+  for(let i=0;i<from;i++)if(state.set[i].k==='song')n++;
+  const rows=state.set.slice(from,to).map(it=>{
     const song=it.k==='song';if(song)n++;
     const req=(kind==='pa'?it.pa:it.light)||'';
     return `<tr><td class="c">${song?n:''}</td><td class="${song?'':'c'}">${esc(it.title)}</td><td class="c">${song&&it.bpm!==''?esc(it.bpm):''}</td><td class="c">${it.len?esc(fmt(it.len)):''}</td><td class="req">${esc(req)}</td></tr>`;
   }).join('');
-  return `<table class="p-tbl${state.set.length>13?' compact':''}"><colgroup><col style="width:50px"><col style="width:232px"><col style="width:58px"><col style="width:60px"><col></colgroup><thead><tr><th>曲順</th><th>曲名</th><th>BPM</th><th>曲の<br>長さ</th><th>要望</th></tr></thead><tbody>${rows}<tr><td class="c"></td><td class="c">退場SE</td><td class="c"></td><td class="c"></td><td class="req">${kind==='pa'?esc(EXIT_PA):''}</td></tr><tr class="tot"><td class="c"></td><td class="c">合計</td><td class="c"></td><td class="c">${fmt(state.set.reduce((a,i)=>a+(parseFloat(i.len)||0),0))}</td><td class="req"></td></tr></tbody></table>`;
+  return `<table class="p-tbl${state.set.length>13?' compact':''}"><colgroup><col style="width:50px"><col style="width:232px"><col style="width:58px"><col style="width:60px"><col></colgroup><thead><tr><th>曲順</th><th>曲名</th><th>BPM</th><th>曲の<br>長さ</th><th>要望</th></tr></thead><tbody>${rows}${last?`<tr><td class="c"></td><td class="c">退場SE</td><td class="c"></td><td class="c"></td><td class="req">${kind==='pa'?esc(EXIT_PA):''}</td></tr><tr class="tot"><td class="c"></td><td class="c">合計</td><td class="c"></td><td class="c">${fmt(state.set.reduce((a,i)=>a+(parseFloat(i.len)||0),0))}</td><td class="req"></td></tr>`:''}</tbody></table>`;
 }
 function notesHTML(text){
   const lines=String(text||'').split('\n').map(s=>s.trim()).filter(Boolean);
   return lines.length?`<ul class="p-notes">${lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:'';
 }
-function buildPage(kind){
+function buildPage(kind){return buildPages(kind).join('')}
+function buildPages(kind){
   if(kind==='stage'){
     const page=fs=>`<section class="page">${headHTML('stage')}${metaHTML('stage')}<div class="p-text"${fs?` style="font-size:${fs}px"`:''}>${esc(state.stage.notes)}</div>${stageBoxHTML(false)}<div class="p-lineup">${esc(state.stage.lineup)}</div></section>`;
-    return page(stageNotesSize(page));
+    return [page(stageNotesSize(page))];
   }
-  return `<section class="page">${headHTML(kind)}${metaHTML(kind)}${tableHTML(kind)}${notesHTML(kind==='pa'?state.paNotes:state.lightNotes)}</section>`;
+  /* A4 1枚に入りきらない曲は次のページへ送る。退場SE・合計・注意書きは最後のページに置く */
+  const notes=notesHTML(kind==='pa'?state.paNotes:state.lightNotes);
+  const page=(from,to,last,no)=>`<section class="page">${headHTML(kind,no)}${metaHTML(kind)}${tableHTML(kind,from,to,last)}${last?notes:''}</section>`;
+  const breaks=pageBreaks(kind,page);
+  const total=breaks.length;
+  return breaks.map((b,i)=>page(b[0],b[1],i===total-1,total>1?i+1:0));
+}
+let breakCache=new Map();
+function pageBreaks(kind,page){
+  const len=state.set.length;
+  const key=page(0,len,true,0)+'|'+(document.fonts?document.fonts.status:'');
+  const hit=breakCache.get(kind);
+  if(hit&&hit.key===key)return hit.v;
+  const host=document.createElement('div');
+  host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;visibility:hidden;pointer-events:none';
+  document.body.appendChild(host);
+  const out=[];
+  try{
+    const fits=(a,b,last)=>{host.innerHTML=page(a,b,last,9);return pageHeight(host.firstElementChild)<=A4H};
+    let start=0;
+    do{
+      const rest=len-start;
+      if(rest<=1||fits(start,len,true)){out.push([start,len]);break}
+      let lo=1,hi=rest-1;
+      while(lo<hi){const m=Math.ceil((lo+hi)/2);if(fits(start,start+m,false))lo=m;else hi=m-1}
+      out.push([start,start+lo]);start+=lo;
+    }while(start<len);
+  }finally{host.remove()}
+  breakCache.set(kind,{key,v:out});
+  return out;
+}
+/* ページは高さをA4に固定しているので、中身の高さは一時的に高さ指定を外して測る */
+function pageHeight(pg){
+  const h=pg.style.height;pg.style.height='auto';
+  const v=pg.offsetHeight;pg.style.height=h;return v;
 }
 /* セット図ページがA4 1枚に収まるまで前書きの文字を小さくする */
 const A4H=1122,NOTES_FS=15.5,NOTES_MIN=8;
@@ -1104,7 +1143,7 @@ function stageNotesSize(page){
   document.body.appendChild(host);
   let fs=0;
   try{
-    const fits=f=>{host.innerHTML=page(f);return host.firstElementChild.offsetHeight<=A4H};
+    const fits=f=>{host.innerHTML=page(f);return pageHeight(host.firstElementChild)<=A4H};
     if(!fits(0)){
       fs=NOTES_MIN;
       for(let f=NOTES_FS-0.5;f>NOTES_MIN;f-=0.5){if(fits(f)){fs=f;break}}
@@ -1119,7 +1158,7 @@ function fitNotesIn(root){
   root.querySelectorAll('.page').forEach(pg=>{
     const t=pg.querySelector('.p-text');if(!t)return;
     let f=parseFloat(t.style.fontSize)||NOTES_FS;
-    while(pg.offsetHeight>A4H&&f>NOTES_MIN){f=Math.max(NOTES_MIN,f-0.5);t.style.fontSize=f+'px'}
+    while(pageHeight(pg)>A4H&&f>NOTES_MIN){f=Math.max(NOTES_MIN,f-0.5);t.style.fontSize=f+'px'}
   });
 }
 function selectedPages(){
@@ -1129,7 +1168,7 @@ function selectedPages(){
 function renderPreview(){
   if($('#p-preview').hidden)return;
   const ks=selectedPages();
-  $('#pages').innerHTML=ks.length?ks.map(k=>`<div class="pwrap">${buildPage(k)}</div>`).join(''):'<p class="empty">出力するページを選んでください。</p>';
+  $('#pages').innerHTML=ks.length?ks.map(k=>buildPages(k).map(pg=>`<div class="pwrap">${pg}</div>`).join('')).join(''):'<p class="empty">出力するページを選んでください。</p>';
   fitNotesIn($('#pages'));fitPages();warmPdf();
 }
 function fitPages(){
@@ -1201,10 +1240,8 @@ async function makePdf(){
     const pages=Array.from(box.querySelectorAll('.page'));
     for(let i=0;i<pages.length;i++){
       const cv=await window.html2canvas(pages[i],{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:794});
-      let w=PW,h=PW*cv.height/cv.width;
-      if(h>PH){h=PH;w=PH*cv.width/cv.height}
       if(i>0)pdf.addPage();
-      pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',(PW-w)/2,0,w,h);
+      pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',0,0,PW,PH);
     }
     return pdf.output('blob');
   }finally{box.remove()}
@@ -1391,7 +1428,7 @@ try{
   let fontTimer=0;
   document.fonts.addEventListener('loadingdone',()=>{
     clearTimeout(fontTimer);
-    fontTimer=setTimeout(()=>{notesFit.key='';renderPreview()},150);
+    fontTimer=setTimeout(()=>{notesFit.key='';breakCache.clear();renderPreview()},150);
   });
 }catch(e){}
 })();
