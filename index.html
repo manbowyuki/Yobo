@@ -1096,25 +1096,30 @@ function buildPages(kind){
     const page=fs=>`<section class="page">${headHTML('stage')}${metaHTML('stage')}<div class="p-text"${fs?` style="font-size:${fs}px"`:''}>${esc(state.stage.notes)}</div>${stageBoxHTML(false)}<div class="p-lineup">${esc(state.stage.lineup)}</div></section>`;
     return [page(stageNotesSize(page))];
   }
-  /* A4 1枚に入りきらない曲は次のページへ送る。退場SE・合計・注意書きは最後のページに置く */
-  const notes=notesHTML(kind==='pa'?state.paNotes:state.lightNotes);
-  const page=(from,to,last,no)=>`<section class="page">${headHTML(kind,no)}${metaHTML(kind)}${tableHTML(kind,from,to,last)}${last?notes:''}</section>`;
-  const breaks=pageBreaks(kind,page);
+  /* A4 1枚に入りきらない曲は次のページへ送る。退場SE・合計・注意書きは最後のページに置く。
+     PA要望と照明要望は、どちらも同じ曲の区切りでページを分ける */
+  const page=tablePage(kind);
+  const breaks=pageBreaks();
   const total=breaks.length;
   return breaks.map((b,i)=>page(b[0],b[1],i===total-1,total>1?i+1:0));
 }
-let breakCache=new Map();
-function pageBreaks(kind,page){
+function tablePage(kind){
+  const notes=notesHTML(kind==='pa'?state.paNotes:state.lightNotes);
+  return (from,to,last,no)=>`<section class="page">${headHTML(kind,no)}${metaHTML(kind)}${tableHTML(kind,from,to,last)}${last?notes:''}</section>`;
+}
+let breakCache={key:'',v:null};
+function pageBreaks(){
   const len=state.set.length;
-  const key=page(0,len,true,0)+'|'+(document.fonts?document.fonts.status:'');
-  const hit=breakCache.get(kind);
-  if(hit&&hit.key===key)return hit.v;
+  const pages=[tablePage('pa'),tablePage('light')];
+  const key=pages.map(pg=>pg(0,len,true,0)).join('')+'|'+(document.fonts?document.fonts.status:'');
+  if(breakCache.key===key)return breakCache.v;
   const host=document.createElement('div');
   host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;visibility:hidden;pointer-events:none';
   document.body.appendChild(host);
   const out=[];
   try{
-    const fits=(a,b,last)=>{host.innerHTML=page(a,b,last,9);return pageHeight(host.firstElementChild)<=A4H};
+    /* PA・照明のどちらのページにも収まるときだけ「入る」とみなす */
+    const fits=(a,b,last)=>pages.every(pg=>{host.innerHTML=pg(a,b,last,9);return pageHeight(host.firstElementChild)<=A4H});
     let start=0;
     do{
       const rest=len-start;
@@ -1124,7 +1129,7 @@ function pageBreaks(kind,page){
       out.push([start,start+lo]);start+=lo;
     }while(start<len);
   }finally{host.remove()}
-  breakCache.set(kind,{key,v:out});
+  breakCache={key,v:out};
   return out;
 }
 /* ページは高さをA4に固定しているので、中身の高さは一時的に高さ指定を外して測る */
@@ -1428,7 +1433,7 @@ try{
   let fontTimer=0;
   document.fonts.addEventListener('loadingdone',()=>{
     clearTimeout(fontTimer);
-    fontTimer=setTimeout(()=>{notesFit.key='';breakCache.clear();renderPreview()},150);
+    fontTimer=setTimeout(()=>{notesFit.key='';breakCache.key='';renderPreview()},150);
   });
 }catch(e){}
 })();
